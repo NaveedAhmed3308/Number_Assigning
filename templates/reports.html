@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reports - Number Manager</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📊 Reports Generator</h1>
+            <nav>
+                <a href="/" class="nav-link">Dashboard</a>
+                <a href="/assign" class="nav-link">Assign Numbers</a>
+                <a href="/upload-main" class="nav-link">Upload Numbers</a>
+                <a href="/clients" class="nav-link">Clients</a>
+                <a href="/summary" class="nav-link">Summary</a>
+                <a href="/reports" class="nav-link active">Reports</a>
+                <a href="/delete-numbers" class="nav-link">Delete Numbers</a>
+            </nav>
+        </header>
+
+        <main>
+            <div class="reports-container">
+                <!-- Upload Section -->
+                <div class="upload-section">
+                    <h2>Upload Transaction Data</h2>
+                    <div class="upload-card">
+                        <form id="uploadReportForm" enctype="multipart/form-data" class="upload-form">
+                            <div class="form-group">
+                                <label for="reportFile">Select Transaction File:</label>
+                                <input type="file" id="reportFile" name="file" accept=".csv,.xlsx,.xls" required>
+                                <small class="form-help">Upload CSV or Excel file with Number, Amount, and Date columns</small>
+                            </div>
+                            <button type="submit" class="btn btn-primary">Upload Data</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Data Preview Section -->
+                <div id="dataPreview" class="preview-section" style="display: none;">
+                    <h2>Data Preview</h2>
+                    <div class="preview-card">
+                        <div id="previewInfo" class="preview-info"></div>
+                        <button id="generateReportBtn" class="btn btn-success" style="display: none;">
+                            📈 Generate Report
+                        </button>
+                    </div>
+                </div>
+
+                <!-- Report Results Section -->
+                <div id="reportResults" class="results-section" style="display: none;">
+                    <h2>Generated Report</h2>
+                    <div class="results-card">
+                        <div id="reportInfo" class="report-info"></div>
+                        
+                        <!-- Report Table -->
+                        <div class="table-container report-table-container">
+                            <table id="reportTable" class="report-table">
+                                <!-- Table will be populated by JavaScript -->
+                            </table>
+                        </div>
+                        
+                        <div class="report-actions">
+                            <button id="downloadReportBtn" class="btn btn-primary">
+                                📄 Download CSV Report
+                            </button>
+                            <button onclick="resetReport()" class="btn btn-secondary">
+                                🔄 Generate New Report
+                            </button>
+                            <button onclick="checkClientData()" class="btn btn-info">
+                                🔍 Check Client Data
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Instructions Section -->
+                <div class="instructions-section">
+                    <h2>How to Use</h2>
+                    <div class="instructions-card">
+                        <h3>Expected File Format:</h3>
+                        <p>Your transaction file should have these columns (auto-detected):</p>
+                        
+                        <div class="format-example">
+                            <h4>Required Columns:</h4>
+                            <ul>
+                                <li><strong>Number</strong> - Phone number</li>
+                                <li><strong>Amount</strong> - Transaction amount (numeric)</li>
+                                <li><strong>Date</strong> - Transaction date (YYYY-MM-DD or MM/DD/YYYY)</li>
+                            </ul>
+                            
+                            <h4>Optional Column:</h4>
+                            <ul>
+                                <li><strong>App</strong> - Application name</li>
+                            </ul>
+                        </div>
+
+                        <div class="format-example">
+                            <h4>Your Data Format:</h4>
+                            <pre><code>Number,App,Amount,Date
+50495035775,unknown,1,2025-11-08
+50492299699,facebook,1,2025-11-07
+50497506831,microsoft,1,2025-11-09</code></pre>
+                        </div>
+
+                        <div class="format-example">
+                            <h4>What the Report Does:</h4>
+                            <ul>
+                                <li>Matches transaction numbers with client assignments</li>
+                                <li>Groups by date and client</li>
+                                <li>Creates pivot table with daily totals</li>
+                                <li>Shows "Numbers WithoutClient" for unmatched numbers</li>
+                                <li>Calculates daily and grand totals</li>
+                            </ul>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Quick Actions -->
+                <div class="actions-section">
+                    <h3>🔧 Quick Actions</h3>
+                    <div class="actions-card">
+                        <div class="action-buttons">
+                            <button onclick="downloadSampleData()" class="btn btn-small btn-secondary">
+                                Download Sample CSV
+                            </button>
+                            <button onclick="checkClientData()" class="btn btn-small btn-info">
+                                Check Client Data
+                            </button>
+                            <button onclick="testReport()" class="btn btn-small btn-primary">
+                                Test with Sample Data
+                            </button>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Results Section -->
+                <div id="uploadResult" class="result-container" style="display: none;"></div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        let currentFilename = '';
+        let currentReportFile = '';
+
+        // Upload form handler
+        document.getElementById('uploadReportForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = new FormData(e.target);
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+            const originalText = submitBtn.textContent;
+            
+            submitBtn.textContent = 'Uploading...';
+            submitBtn.disabled = true;
+
+            // Show loading state
+            document.getElementById('previewInfo').innerHTML = `
+                <div class="info-message">
+                    <h4>⏳ Processing File...</h4>
+                    <p>Please wait while we process your file.</p>
+                </div>
+            `;
+            document.getElementById('dataPreview').style.display = 'block';
+            document.getElementById('generateReportBtn').style.display = 'none';
+
+            try {
+                const response = await fetch('/upload-report-data', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    currentFilename = result.filename;
+                    
+                    // Show data preview
+                    document.getElementById('previewInfo').innerHTML = `
+                        <div class="success-message">
+                            <h4>✅ Data Uploaded Successfully</h4>
+                            <p><strong>Valid transactions:</strong> ${result.transactions_count}</p>
+                            <p><strong>Skipped rows:</strong> ${result.skipped_count || 0}</p>
+                            <p><strong>File:</strong> ${document.getElementById('reportFile').files[0].name}</p>
+                            ${result.skipped_count > 0 ? '<p><em>Some rows were skipped due to invalid data</em></p>' : ''}
+                        </div>
+                    `;
+                    
+                    document.getElementById('generateReportBtn').style.display = 'block';
+                    
+                    // Scroll to preview
+                    document.getElementById('dataPreview').scrollIntoView({ behavior: 'smooth' });
+                    
+                } else {
+                    // Show detailed error message
+                    document.getElementById('previewInfo').innerHTML = `
+                        <div class="error-message">
+                            <h4>❌ Upload Failed</h4>
+                            <p>${result.message}</p>
+                            <div class="troubleshooting-tips">
+                                <p><strong>Tips:</strong></p>
+                                <ul>
+                                    <li>Make sure your file has columns for Number, Amount, and Date</li>
+                                    <li>Check that Amount column contains only numbers</li>
+                                    <li>Ensure Date column contains valid dates</li>
+                                    <li>Download the sample CSV to see the expected format</li>
+                                </ul>
+                            </div>
+                        </div>
+                    `;
+                    document.getElementById('generateReportBtn').style.display = 'none';
+                }
+            } catch (error) {
+                document.getElementById('previewInfo').innerHTML = `
+                    <div class="error-message">
+                        <h4>❌ Upload Error</h4>
+                        <p>Network error: ${error.message}</p>
+                        <p>Please check your connection and try again.</p>
+                    </div>
+                `;
+                document.getElementById('generateReportBtn').style.display = 'none';
+            } finally {
+                submitBtn.textContent = originalText;
+                submitBtn.disabled = false;
+            }
+        });
+
+        // Generate report handler
+        document.getElementById('generateReportBtn').addEventListener('click', async () => {
+            const generateBtn = document.getElementById('generateReportBtn');
+            const originalText = generateBtn.textContent;
+            
+            generateBtn.textContent = 'Generating...';
+            generateBtn.disabled = true;
+
+            // Show generating state
+            document.getElementById('reportInfo').innerHTML = `
+                <div class="info-message">
+                    <h4>⏳ Generating Report...</h4>
+                    <p>Matching transactions with client assignments...</p>
+                </div>
+            `;
+            document.getElementById('reportResults').style.display = 'block';
+
+            try {
+                const response = await fetch('/generate-report', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ filename: currentFilename })
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    currentReportFile = result.data.report_file;
+                    
+                    // Show report info with matching details
+                    let matchingInfo = '';
+                    if (result.data.matched_transactions !== undefined) {
+                        matchingInfo = `
+                            <p><strong>Matched transactions:</strong> ${result.data.matched_transactions}</p>
+                            <p><strong>Unmatched transactions:</strong> ${result.data.unmatched_transactions}</p>
+                        `;
+                    }
+                    
+                    document.getElementById('reportInfo').innerHTML = `
+                        <div class="success-message">
+                            <h4>✅ Report Generated Successfully</h4>
+                            <p><strong>Summary:</strong> ${result.message}</p>
+                            <p><strong>Clients:</strong> ${result.data.total_clients}</p>
+                            <p><strong>Dates:</strong> ${result.data.total_dates}</p>
+                            <p><strong>Total transactions:</strong> ${result.data.total_transactions}</p>
+                            ${matchingInfo}
+                        </div>
+                    `;
+                    
+                    // Build the report table
+                    buildReportTable(result.data);
+                    
+                    // Scroll to results
+                    document.getElementById('reportResults').scrollIntoView({ behavior: 'smooth' });
+                    
+                } else {
+                    document.getElementById('reportInfo').innerHTML = `
+                        <div class="error-message">
+                            <h4>❌ Report Generation Failed</h4>
+                            <p>${result.message}</p>
+                            <div class="troubleshooting-tips">
+                                <p><strong>Possible issues:</strong></p>
+                                <ul>
+                                    <li>No matching client assignments found</li>
+                                    <li>Date format issues</li>
+                                    <li>Server error - please try again</li>
+                                </ul>
+                            </div>
+                        </div>
+                    `;
+                }
+            } catch (error) {
+                document.getElementById('reportInfo').innerHTML = `
+                    <div class="error-message">
+                        <h4>❌ Report Generation Error</h4>
+                        <p>Network error: ${error.message}</p>
+                        <p>Please check your connection and try again.</p>
+                    </div>
+                `;
+            } finally {
+                generateBtn.textContent = originalText;
+                generateBtn.disabled = false;
+            }
+        });
+
+        // Download report handler
+        document.getElementById('downloadReportBtn').addEventListener('click', () => {
+            if (currentReportFile) {
+                window.open('/download-report/' + currentReportFile, '_blank');
+            } else {
+                alert('No report available to download');
+            }
+        });
+
+        // Check client data
+        async function checkClientData() {
+            try {
+                const response = await fetch('/api/debug-clients');
+                const result = await response.json();
+                
+                let clientInfo = '<h4>📋 Client Data Overview</h4>';
+                clientInfo += `<p><strong>Total Clients:</strong> ${result.total_clients}</p>`;
+                clientInfo += `<p><strong>Total Numbers Assigned:</strong> ${result.total_numbers}</p>`;
+                clientInfo += '<h5>Client Details:</h5><ul>';
+                
+                for (const [client, data] of Object.entries(result.clients)) {
+                    clientInfo += `<li><strong>${client}:</strong> ${data.count} numbers</li>`;
+                }
+                clientInfo += '</ul>';
+                
+                alert(`Client Data:\n\nTotal Clients: ${result.total_clients}\nTotal Numbers: ${result.total_numbers}\n\nCheck browser console for full details.`);
+                console.log('Client Data Debug:', result);
+                
+            } catch (error) {
+                alert('Error checking client data: ' + error.message);
+            }
+        }
+
+        // Build report table
+        function buildReportTable(data) {
+            const table = document.getElementById('reportTable');
+            table.innerHTML = '';
+            
+            // Create header row
+            const headerRow = document.createElement('tr');
+            data.headers.forEach(header => {
+                const th = document.createElement('th');
+                th.textContent = header;
+                headerRow.appendChild(th);
+            });
+            table.appendChild(headerRow);
+            
+            // Create data rows
+            data.rows.forEach((row, rowIndex) => {
+                const tr = document.createElement('tr');
+                
+                // Check if this is the grand total row
+                const isGrandTotal = rowIndex === data.rows.length - 2; // Second last row is usually total
+                const isEmptyRow = row.length === 0 || (row.length === 1 && row[0] === '');
+                
+                row.forEach((cell, cellIndex) => {
+                    const td = document.createElement(isGrandTotal ? 'th' : 'td');
+                    
+                    if (isEmptyRow) {
+                        td.colSpan = data.headers.length;
+                        td.style.height = '20px';
+                        td.style.backgroundColor = '#f8f9fa';
+                    } else {
+                        if (cellIndex > 0 && !isGrandTotal) { // Amount columns
+                            td.textContent = typeof cell === 'number' ? cell.toFixed(0) : cell;
+                            td.style.textAlign = 'right';
+                            td.style.fontFamily = 'monospace';
+                        } else {
+                            td.textContent = cell;
+                        }
+                    }
+                    
+                    if (isGrandTotal) {
+                        td.style.fontWeight = 'bold';
+                        td.style.background = '#e9ecef';
+                    }
+                    
+                    tr.appendChild(td);
+                });
+                
+                table.appendChild(tr);
+            });
+        }
+
+        // Reset report
+        function resetReport() {
+            currentFilename = '';
+            currentReportFile = '';
+            document.getElementById('dataPreview').style.display = 'none';
+            document.getElementById('reportResults').style.display = 'none';
+            document.getElementById('uploadReportForm').reset();
+            
+            // Scroll to top
+            window.scrollTo({ top: 0, behavior: 'smooth' });
+        }
+
+        // Download sample data
+        async function downloadSampleData() {
+            try {
+                const response = await fetch('/api/sample-transaction-data');
+                const result = await response.json();
+                
+                if (result.success) {
+                    const blob = new Blob([result.sample_data], { type: 'text/csv' });
+                    const url = URL.createObjectURL(blob);
+                    const a = document.createElement('a');
+                    a.href = url;
+                    a.download = 'sample_transaction_data.csv';
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                    URL.revokeObjectURL(url);
+                    
+                    alert('Sample CSV file downloaded. Upload this file to test the report generator.');
+                }
+            } catch (error) {
+                alert('Error downloading sample data: ' + error.message);
+            }
+        }
+
+        // Test with sample data
+        async function testReport() {
+            alert('Please download the sample data using the "Download Sample CSV" button and upload it to test the report generator.');
+        }
+
+        // Show file name when selected
+        document.getElementById('reportFile').addEventListener('change', function(e) {
+            const fileName = this.files[0]?.name || 'No file selected';
+            const label = this.previousElementSibling;
+            label.textContent = `Select Transaction File: ${fileName}`;
+        });
+    </script>
+</body>
+</html>

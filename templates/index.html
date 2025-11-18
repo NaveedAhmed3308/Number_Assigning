@@ -1,0 +1,152 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Number Manager</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📞 Number Manager</h1>
+            <nav>
+                <a href="/" class="nav-link active">Dashboard</a>
+                <a href="/assign" class="nav-link">Assign Numbers</a>
+                <a href="/upload-main" class="nav-link">Upload Numbers</a>
+                <a href="/clients" class="nav-link">Clients</a>
+                <a href="/summary" class="nav-link">Summary</a>
+                <a href="/reports" class="nav-link">Reports</a>
+                <a href="/delete-numbers" class="nav-link">Delete Numbers</a>
+            </nav>
+        </header>
+
+        <main>
+            <!-- Auto-refresh and manual refresh -->
+            <div style="text-align: right; margin-bottom: 15px;">
+                <button onclick="refreshDashboard()" class="btn btn-small btn-secondary">
+                    🔄 Refresh
+                </button>
+            </div>
+
+            <div class="dashboard">
+                <div class="stats-grid">
+                    <div class="stat-card">
+                        <h3>Total Numbers</h3>
+                        <div class="stat-number">{{ dashboard_stats.total_numbers }}</div>
+                    </div>
+                    <div class="stat-card">
+                        <h3>Active Clients</h3>
+                        <div class="stat-number">{{ dashboard_stats.active_clients }}</div>
+                    </div>
+                    <div class="stat-card">
+                        <h3>Available Numbers</h3>
+                        <div class="stat-number">{{ dashboard_stats.available_count }}</div>
+                    </div>
+                    <div class="stat-card">
+                        <h3>Assigned Numbers</h3>
+                        <div class="stat-number">{{ dashboard_stats.assigned_count }}</div>
+                    </div>
+                </div>
+
+                <div class="quick-actions">
+                    <h2>Quick Actions</h2>
+                    <div class="action-buttons">
+                        <a href="/assign" class="btn btn-primary">Assign Numbers</a>
+                        <a href="/upload-main" class="btn btn-secondary">Upload Numbers</a>
+                        <a href="/summary" class="btn btn-outline">View Summary</a>
+                        <a href="/delete-numbers" class="btn btn-danger">Delete Numbers</a>
+                    </div>
+                </div>
+
+                <div class="sections-grid">
+                    <section class="dashboard-section">
+                        <div class="section-header">
+                            <h2>📊 Number Ranges Summary</h2>
+                            <small>Numbers automatically categorized by prefix</small>
+                        </div>
+                        <div class="range-list">
+                            {% if range_summary %}
+                                {% for range_name, info in range_summary.items() %}
+                                <div class="range-item">
+                                    <div class="range-header">
+                                        <span class="range-name">{{ range_name }}</span>
+                                        <div class="range-badge {% if info.available > 0 %}available{% else %}assigned{% endif %}">
+                                            {{ info.available }}/{{ info.total }}
+                                        </div>
+                                    </div>
+                                    <div class="range-progress">
+                                        <div class="progress-bar">
+                                            <div class="progress-fill" style="width: {{ (info.available / info.total * 100) if info.total > 0 else 0 }}%"></div>
+                                        </div>
+                                    </div>
+                                    <div class="range-details">
+                                        <span class="available">🟢 {{ info.available }} available</span>
+                                        <span class="assigned">🔴 {{ info.assigned }} assigned</span>
+                                        <span class="total">📊 {{ info.total }} total</span>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            {% else %}
+                                <div class="no-data">
+                                    <p>📭 No numbers available</p>
+                                    <p><small>Upload numbers to see range summary</small></p>
+                                    <a href="/upload-main" class="btn btn-small btn-primary">Upload Numbers</a>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </section>
+
+                    <section class="dashboard-section">
+                        <div class="section-header">
+                            <h2>👥 Active Clients</h2>
+                            <small>Clients with assigned numbers</small>
+                        </div>
+                        <div class="client-list">
+                            {% if clients %}
+                                {% for client in clients %}
+                                <div class="client-item">
+                                    <div class="client-info">
+                                        <span class="client-name">{{ client.name }}</span>
+                                        <span class="client-count">{{ client.count }} numbers</span>
+                                    </div>
+                                    <div class="client-actions">
+                                        <a href="/export-client/{{ client.name }}" class="btn-icon" title="Export">
+                                            📥
+                                        </a>
+                                    </div>
+                                </div>
+                                {% endfor %}
+                            {% else %}
+                                <div class="no-data">
+                                    <p>👥 No clients yet</p>
+                                    <p><small>Assign numbers to create clients</small></p>
+                                    <a href="/assign" class="btn btn-small btn-primary">Assign Numbers</a>
+                                </div>
+                            {% endif %}
+                        </div>
+                    </section>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        function refreshDashboard() {
+            window.location.reload();
+        }
+
+        // Optional: Add real-time updates if needed
+        function updateRealTimeStats() {
+            // This could be implemented with WebSockets or AJAX for real-time updates
+            console.log('Real-time stats update would go here');
+        }
+
+        // Initialize any dynamic features when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            // Add any initialization code here if needed
+            console.log('Dashboard loaded successfully');
+        });
+    </script>
+</body>
+</html>

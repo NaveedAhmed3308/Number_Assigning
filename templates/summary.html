@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Summary - Number Manager</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📞 Assignment Summary</h1>
+   <nav>
+    <a href="/" class="nav-link">Dashboard</a>
+    <a href="/assign" class="nav-link">Assign Numbers</a>
+    <a href="/upload-main" class="nav-link">Upload Numbers</a>
+    <a href="/clients" class="nav-link">Clients</a>
+    <a href="/summary" class="nav-link">Summary</a>
+    <a href="/reports" class="nav-link">Reports</a>
+    <a href="/delete-numbers" class="nav-link">Delete Numbers</a>
+</nav>
+        </header>
+
+        <main>
+            <div class="summary-container">
+                {% if summary_data %}
+                <div class="summary-stats">
+                    <p>Total Assignments: <strong>{{ summary_data|length }}</strong></p>
+                    <p>Unique Clients: <strong>{{ summary_data|map(attribute='Client')|unique|list|length }}</strong></p>
+                </div>
+                
+                <div class="table-container">
+                    <table class="summary-table">
+                        <thead>
+                            <tr>
+                                <th>Client</th>
+                                <th>Number</th>
+                                <th>Local Number</th>
+                                <th>Range</th>
+                                <th>Date Added</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            {% for item in summary_data %}
+                            <tr>
+                                <td>{{ item.Client }}</td>
+                                <td>{{ item.Number }}</td>
+                                <td>{{ item.LocalNumber }}</td>
+                                <td>{{ item.Range }}</td>
+                                <td>{{ item.DateAdded }}</td>
+                            </tr>
+                            {% endfor %}
+                        </tbody>
+                    </table>
+                </div>
+                {% else %}
+                <div class="no-data">
+                    <h3>No assignments yet</h3>
+                    <p>Go to <a href="/assign">Assign Numbers</a> to get started.</p>
+                </div>
+                {% endif %}
+            </div>
+        </main>
+    </div>
+</body>
+</html>

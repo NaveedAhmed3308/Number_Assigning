@@ -1,0 +1,485 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Assign Numbers - Number Manager</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📞 Assign Numbers</h1>
+            <nav>
+                <a href="/" class="nav-link">Dashboard</a>
+                <a href="/assign" class="nav-link active">Assign Numbers</a>
+                <a href="/upload-main" class="nav-link">Upload Numbers</a>
+                <a href="/clients" class="nav-link">Clients</a>
+                <a href="/summary" class="nav-link">Summary</a>
+                <a href="/reports" class="nav-link">Reports</a>
+                <a href="/delete-numbers" class="nav-link">Delete Numbers</a>
+            </nav>
+        </header>
+
+        <main>
+            <div class="assign-form-container">
+                <!-- Range Availability Summary -->
+                <div class="availability-section" style="margin-bottom: 30px;">
+                    <h3>📊 Available Numbers by Range</h3>
+                    <div class="availability-grid" id="availabilityGrid">
+                        <!-- Availability will be populated by JavaScript -->
+                    </div>
+                </div>
+
+                <form id="assignForm" class="assign-form">
+                    <div class="form-group">
+                        <label for="client">Client Name:</label>
+                        <select id="client" name="client" required>
+                            <option value="">Select a client</option>
+                            <!-- Client options will be loaded dynamically -->
+                        </select>
+                        <small class="form-help">Or <a href="/clients" class="text-link">create a new client</a> if none exist</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="range">Range:</label>
+                        <select id="range" name="range" required>
+                            <option value="">Select a range</option>
+                            {% for range in ranges %}
+                            <option value="{{ range }}" data-available="{{ range_summary[range].available if range in range_summary else 0 }}">
+                                {{ range }} ({{ range_summary[range].available if range in range_summary else 0 }} available)
+                            </option>
+                            {% endfor %}
+                        </select>
+                        <small class="form-help" id="rangeHelp">Select a range to see available numbers</small>
+                    </div>
+
+                    <div class="form-group">
+                        <label for="count">Number Count:</label>
+                        <input type="number" id="count" name="count" required 
+                               min="1" placeholder="How many numbers?" onchange="validateCount()">
+                        <small class="form-help" id="countHelp">Enter how many numbers to assign</small>
+                        <div id="countWarning" style="display: none; color: #dc3545; font-size: 0.9em; margin-top: 5px;"></div>
+                    </div>
+
+                    <button type="submit" class="btn btn-primary" id="assignButton">Assign Numbers</button>
+                </form>
+
+                <div id="result" class="result-container" style="display: none;"></div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Partial Assignment Confirmation Modal -->
+    <div id="partialAssignmentModal" class="modal" style="display: none;">
+        <div class="modal-content" style="max-width: 500px;">
+            <h3>⚠️ Partial Assignment Available</h3>
+            <p id="partialAssignmentMessage"></p>
+            <div class="modal-actions">
+                <button onclick="hidePartialAssignmentModal()" class="btn btn-secondary">Cancel</button>
+                <button onclick="confirmPartialAssignment()" class="btn btn-primary">Assign Available Numbers</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        let currentRangeAvailability = {};
+        let pendingAssignment = null;
+
+        // Load clients and ranges when page loads
+        document.addEventListener('DOMContentLoaded', function() {
+            loadClients();
+            loadRangeAvailability();
+            setupRangeChangeHandler();
+        });
+
+        // Load available clients
+        async function loadClients() {
+            try {
+                const response = await fetch('/api/clients');
+                const clients = await response.json();
+                
+                const clientSelect = document.getElementById('client');
+                
+                // Clear existing options except the first one
+                while (clientSelect.options.length > 1) {
+                    clientSelect.remove(1);
+                }
+                
+                // Add client options
+                clients.forEach(client => {
+                    const option = document.createElement('option');
+                    option.value = client;
+                    option.textContent = client;
+                    clientSelect.appendChild(option);
+                });
+
+                // If no clients, show message
+                if (clients.length === 0) {
+                    const option = document.createElement('option');
+                    option.value = '';
+                    option.textContent = 'No clients available - Create one first';
+                    option.disabled = true;
+                    clientSelect.appendChild(option);
+                }
+
+            } catch (error) {
+                console.error('Error loading clients:', error);
+                const clientSelect = document.getElementById('client');
+                const option = document.createElement('option');
+                option.value = '';
+                option.textContent = 'Error loading clients';
+                option.disabled = true;
+                clientSelect.appendChild(option);
+            }
+        }
+
+        // Load range availability
+        async function loadRangeAvailability() {
+            try {
+                const response = await fetch('/api/range-availability');
+                currentRangeAvailability = await response.json();
+                updateAvailabilityDisplay();
+            } catch (error) {
+                console.error('Error loading range availability:', error);
+            }
+        }
+
+        // Update the availability display
+        function updateAvailabilityDisplay() {
+            const grid = document.getElementById('availabilityGrid');
+            grid.innerHTML = '';
+
+            for (const [rangeName, info] of Object.entries(currentRangeAvailability)) {
+                if (info.available > 0) {
+                    const availabilityItem = document.createElement('div');
+                    availabilityItem.className = 'availability-item';
+                    availabilityItem.innerHTML = `
+                        <div class="range-name">${rangeName}</div>
+                        <div class="availability-count ${info.available < 10 ? 'low' : info.available < 50 ? 'medium' : 'high'}">
+                            ${info.available} available
+                        </div>
+                        <div class="total-count">${info.total} total</div>
+                    `;
+                    grid.appendChild(availabilityItem);
+                }
+            }
+
+            if (grid.children.length === 0) {
+                grid.innerHTML = '<div class="no-availability">No numbers available. Please upload numbers first.</div>';
+            }
+        }
+
+        // Setup range change handler
+        function setupRangeChangeHandler() {
+            document.getElementById('range').addEventListener('change', function() {
+                updateRangeHelpText();
+                validateCount();
+            });
+        }
+
+        // Update range help text based on selection
+        function updateRangeHelpText() {
+            const rangeSelect = document.getElementById('range');
+            const selectedOption = rangeSelect.options[rangeSelect.selectedIndex];
+            const rangeHelp = document.getElementById('rangeHelp');
+            
+            if (selectedOption.value) {
+                const available = parseInt(selectedOption.getAttribute('data-available') || 0);
+                rangeHelp.textContent = `${available} numbers available in this range`;
+                rangeHelp.style.color = available > 0 ? '#28a745' : '#dc3545';
+            } else {
+                rangeHelp.textContent = 'Select a range to see available numbers';
+                rangeHelp.style.color = '#666';
+            }
+        }
+
+        // Validate count against available numbers
+        function validateCount() {
+            const rangeSelect = document.getElementById('range');
+            const countInput = document.getElementById('count');
+            const countWarning = document.getElementById('countWarning');
+            const assignButton = document.getElementById('assignButton');
+            
+            const selectedOption = rangeSelect.options[rangeSelect.selectedIndex];
+            const available = parseInt(selectedOption.getAttribute('data-available') || 0);
+            const requestedCount = parseInt(countInput.value) || 0;
+            
+            if (selectedOption.value && requestedCount > 0) {
+                if (requestedCount > available) {
+                    countWarning.textContent = `Only ${available} numbers available in this range`;
+                    countWarning.style.display = 'block';
+                    assignButton.disabled = false; // Allow submission for partial assignment
+                } else {
+                    countWarning.style.display = 'none';
+                    assignButton.disabled = false;
+                }
+            } else {
+                countWarning.style.display = 'none';
+                assignButton.disabled = !selectedOption.value || requestedCount <= 0;
+            }
+        }
+
+        // Form submission handler
+        document.getElementById('assignForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const formData = new FormData(e.target);
+            const rangeSelect = document.getElementById('range');
+            const selectedOption = rangeSelect.options[rangeSelect.selectedIndex];
+            const available = parseInt(selectedOption.getAttribute('data-available') || 0);
+            const requestedCount = parseInt(formData.get('count'));
+            
+            // Check if partial assignment is needed
+            if (requestedCount > available) {
+                showPartialAssignmentModal(requestedCount, available);
+                pendingAssignment = formData;
+            } else {
+                await processAssignment(formData);
+            }
+        });
+
+        // Show partial assignment confirmation modal
+        function showPartialAssignmentModal(requested, available) {
+            const modal = document.getElementById('partialAssignmentModal');
+            const message = document.getElementById('partialAssignmentMessage');
+            
+            message.textContent = 
+                `You requested ${requested} numbers, but only ${available} are available in this range. ` +
+                `Do you want to assign the available ${available} numbers?`;
+            
+            modal.style.display = 'flex';
+        }
+
+        // Hide partial assignment modal
+        function hidePartialAssignmentModal() {
+            document.getElementById('partialAssignmentModal').style.display = 'none';
+            pendingAssignment = null;
+        }
+
+        // Confirm partial assignment
+        async function confirmPartialAssignment() {
+            if (pendingAssignment) {
+                await processAssignment(pendingAssignment);
+                hidePartialAssignmentModal();
+            }
+        }
+
+        // Process the assignment
+        async function processAssignment(formData) {
+            const submitBtn = document.getElementById('assignButton');
+            const originalText = submitBtn.textContent;
+            
+            submitBtn.textContent = 'Assigning...';
+            submitBtn.disabled = true;
+
+            try {
+                const response = await fetch('/assign', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+                const resultDiv = document.getElementById('result');
+                
+                if (result.success) {
+                    let partialInfo = '';
+                    if (result.partial_assignment) {
+                        partialInfo = `
+                            <div class="partial-assignment-warning">
+                                <p><strong>Note:</strong> Only ${result.assigned_count} numbers were assigned (${result.available_count} available out of requested ${result.requested_count})</p>
+                            </div>
+                        `;
+                    }
+
+                    resultDiv.innerHTML = `
+                        <div class="success-message">
+                            <h3>✅ ${result.message}</h3>
+                            <div class="assigned-info">
+                                <p><strong>Client:</strong> ${result.client}</p>
+                                <p><strong>Range:</strong> ${result.range}</p>
+                                <p><strong>Assigned:</strong> ${result.assigned_count} numbers</p>
+                            </div>
+                            ${partialInfo}
+                            <div class="local-numbers-preview">
+                                <h4>Local Numbers:</h4>
+                                <textarea readonly class="numbers-textarea">${result.local_numbers.join('\n')}</textarea>
+                            </div>
+                            <div class="action-buttons">
+                                <button onclick="downloadFile('${result.export_file}')" class="btn btn-secondary">
+                                    📄 Download TXT
+                                </button>
+                                <button onclick="copyToClipboard()" class="btn btn-secondary">
+                                    📋 Copy Numbers
+                                </button>
+                                <button onclick="goToDashboard()" class="btn btn-primary">
+                                    ← Back to Dashboard
+                                </button>
+                                <button onclick="assignMoreNumbers()" class="btn btn-secondary">
+                                    ➕ Assign More Numbers
+                                </button>
+                            </div>
+                        </div>
+                    `;
+                    
+                    // Store numbers for copy function
+                    window.localNumbers = result.local_numbers;
+                    
+                    // Refresh the ranges and availability
+                    loadRangeAvailability();
+                    
+                } else {
+                    resultDiv.innerHTML = `
+                        <div class="error-message">
+                            <h3>❌ Error</h3>
+                            <p>${result.message}</p>
+                            <div class="action-buttons">
+                                <button onclick="retryForm()" class="btn btn-primary">Try Again</button>
+                                <button onclick="goToClients()" class="btn btn-secondary">Manage Clients</button>
+                            </div>
+                        </div>
+                    `;
+                }
+                
+                resultDiv.style.display = 'block';
+                resultDiv.scrollIntoView({ behavior: 'smooth' });
+
+            } catch (error) {
+                alert('Request failed: ' + error);
+            } finally {
+                submitBtn.textContent = originalText;
+                submitBtn.disabled = false;
+            }
+        }
+
+        function downloadFile(filename) {
+            window.open('/download/' + filename, '_blank');
+        }
+
+        function copyToClipboard() {
+            const text = window.localNumbers.join('\n');
+            navigator.clipboard.writeText(text)
+                .then(() => alert('Numbers copied to clipboard!'))
+                .catch(() => alert('Copy failed. Please copy manually from the text area.'));
+        }
+
+        function goToDashboard() {
+            window.location.href = '/';
+        }
+
+        function goToClients() {
+            window.location.href = '/clients';
+        }
+
+        function assignMoreNumbers() {
+            document.getElementById('result').style.display = 'none';
+            document.getElementById('assignForm').reset();
+            updateRangeHelpText();
+            validateCount();
+        }
+
+        function retryForm() {
+            document.getElementById('result').style.display = 'none';
+        }
+
+        // Close modal when clicking outside
+        document.getElementById('partialAssignmentModal').addEventListener('click', (e) => {
+            if (e.target.id === 'partialAssignmentModal') {
+                hidePartialAssignmentModal();
+            }
+        });
+    </script>
+
+    <style>
+        .availability-section {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .availability-grid {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 15px;
+            margin-top: 15px;
+        }
+
+        .availability-item {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #1890ff;
+            text-align: center;
+        }
+
+        .range-name {
+            font-weight: bold;
+            color: #2c3e50;
+            margin-bottom: 5px;
+            font-size: 0.9em;
+        }
+
+        .availability-count {
+            font-size: 1.2em;
+            font-weight: bold;
+            margin-bottom: 5px;
+        }
+
+        .availability-count.high {
+            color: #28a745;
+        }
+
+        .availability-count.medium {
+            color: #ffc107;
+        }
+
+        .availability-count.low {
+            color: #dc3545;
+        }
+
+        .total-count {
+            font-size: 0.8em;
+            color: #666;
+        }
+
+        .no-availability {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+            font-style: italic;
+        }
+
+        .partial-assignment-warning {
+            background: #fff3cd;
+            border: 1px solid #ffeaa7;
+            color: #856404;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 15px 0;
+        }
+
+        .form-help {
+            display: block;
+            margin-top: 5px;
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .text-link {
+            color: #007bff;
+            text-decoration: none;
+        }
+
+        .text-link:hover {
+            text-decoration: underline;
+        }
+
+        @media (max-width: 768px) {
+            .availability-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</body>
+</html>

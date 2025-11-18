@@ -1,0 +1,1013 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Upload Numbers - Number Manager</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📞 Upload Data</h1>
+            <nav>
+                <a href="/" class="nav-link">Dashboard</a>
+                <a href="/assign" class="nav-link">Assign Numbers</a>
+                <a href="/upload-main" class="nav-link active">Upload Numbers</a>
+                <a href="/clients" class="nav-link">Clients</a>
+                <a href="/summary" class="nav-link">Summary</a>
+                <a href="/reports" class="nav-link">Reports</a>
+                <a href="/delete-numbers" class="nav-link">Delete Numbers</a>
+            </nav>
+        </header>
+
+        <main>
+            <div class="upload-container">
+                <!-- Quick Actions -->
+                <div class="quick-actions" style="margin-bottom: 30px;">
+                    <h2>Quick Actions</h2>
+                    <div class="action-buttons">
+                        <button onclick="showManualEntry()" class="btn btn-primary">➕ Manual Entry</button>
+                        <a href="/assign" class="btn btn-secondary">Assign Numbers</a>
+                        <a href="/clients" class="btn btn-outline">View Clients</a>
+                    </div>
+                </div>
+
+                <!-- Upload Main Numbers Section -->
+                <div class="upload-section">
+                    <h2>Upload Main Numbers</h2>
+                    <div class="upload-card">
+                        <p>Add new numbers to the main database. Numbers will be automatically categorized by range.</p>
+                        <form id="csvUploadForm" enctype="multipart/form-data" class="upload-form">
+                            <div class="form-group">
+                                <label for="mainNumbersFile">Select File:</label>
+                                <input type="file" id="mainNumbersFile" name="file" accept=".csv,.xlsx,.xls,.txt" required>
+                                <small class="form-help">CSV, Excel, or Text file with phone numbers</small>
+                            </div>
+                            <button type="submit" class="btn btn-primary">Upload Main Numbers</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Upload Client Assignments Section -->
+                <div class="upload-section">
+                    <h2>Upload Client Assignments</h2>
+                    <div class="upload-card">
+                        <p>Import existing client assignments from Excel/CSV</p>
+                        <form id="clientAssignmentsForm" enctype="multipart/form-data" class="upload-form">
+                            <div class="form-group">
+                                <label for="clientAssignmentsFile">Select File:</label>
+                                <input type="file" id="clientAssignmentsFile" name="file" accept=".csv,.xlsx,.xls" required>
+                                <small class="form-help">CSV or Excel with Client and Number columns</small>
+                            </div>
+                            <button type="submit" class="btn btn-primary">Upload Client Assignments</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Upload Instructions -->
+                <div class="upload-instructions">
+                    <h3>📋 File Format Examples</h3>
+                    
+                    <div class="format-examples">
+                        <div class="format-example">
+                            <h4>✅ Preferred Format (Main Numbers):</h4>
+                            <pre><code>Number
+923001234567
+923001234568
+880191234567
+880101234567</code></pre>
+                            <p><strong>Numbers will be AUTO-DETECTED by range:</strong></p>
+                            <ul>
+                                <li>9230... → jazz_add</li>
+                                <li>8801-88018 → robi_add</li>
+                                <li>88019 → banglalink_add</li>
+                                <li>9233 → ufone_add</li>
+                                <li>9234 → telenor_comm</li>
+                                <li>62 → xl_axiata_add</li>
+                                <li>504 → tigo_add</li>
+                                <li>63 → globe_add</li>
+                                <li>996 → nurs_virt</li>
+                            </ul>
+                        </div>
+
+                        <div class="format-example">
+                            <h4>Client Assignments Format:</h4>
+                            <pre><code>Client,Number
+HammadNaveed,50497619623
+HammadNaveed,50497748045
+Bilawal,50497556749
+Bilawal,50497501334</code></pre>
+                            <p><em>This will automatically create clients and assign numbers to them</em></p>
+                        </div>
+
+                        <div class="format-example">
+                            <h4>Advanced Format (with Project):</h4>
+                            <pre><code>Project,Number
+jazz_add,923001234567
+ufone_add,923301234567
+robi_add,880101234567
+my_custom_range,1234567890</code></pre>
+                            <p><em>If you include Project column, it will be used. Otherwise auto-detection will run.</em></p>
+                            <p><strong>You can use any custom range names!</strong></p>
+                        </div>
+
+                        <div class="format-example">
+                            <h4>Text File Format:</h4>
+                            <pre><code>923001234567
+923001234568
+880191234567
+880101234567</code></pre>
+                            <p><em>Simple text files with one number per line work perfectly!</em></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Range Detection Info -->
+                <div class="info-section">
+                    <h3>🎯 Automatic Range Detection</h3>
+                    <div class="info-card">
+                        <p><strong>How it works:</strong> When you upload numbers, our system automatically detects which range they belong to based on their starting digits.</p>
+                        
+                        <div class="range-rules">
+                            <h4>Range Rules:</h4>
+                            <div class="rules-grid">
+                                <div class="rule-item">
+                                    <span class="rule-name">jazz_add</span>
+                                    <span class="rule-prefix">9230 to 923012</span>
+                                </div>
+                                <div class="rule-item">
+                                    <span class="rule-name">robi_add</span>
+                                    <span class="rule-prefix">8801 to 88018</span>
+                                </div>
+                                <div class="rule-item">
+                                    <span class="rule-name">banglalink_add</span>
+                                    <span class="rule-prefix">88019</span>
+                                </div>
+                                <div class="rule-item">
+                                    <span class="rule-name">ufone_add</span>
+                                    <span class="rule-prefix">9233</span>
+                                </div>
+                                <div class="rule-item">
+                                    <span class="rule-name">telenor_comm</span>
+                                    <span class="rule-prefix">9234</span>
+                                </div>
+                                <div class="rule-item">
+                                    <span class="rule-name">xl_axiata_add</span>
+                                    <span class="rule-prefix">62</span>
+                                </div>
+                                <div class="rule-item">
+                                    <span class="rule-name">tigo_add</span>
+                                    <span class="rule-prefix">504</span>
+                                </div>
+                                <div class="rule-item">
+                                    <span class="rule-name">globe_add</span>
+                                    <span class="rule-prefix">63</span>
+                                </div>
+                                <div class="rule-item">
+                                    <span class="rule-name">nurs_virt</span>
+                                    <span class="rule-prefix">996</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Results Section -->
+                <div id="uploadResult" class="result-container" style="display: none;"></div>
+
+                <!-- Quick Actions -->
+                <div class="debug-section">
+                    <h3>🔧 Quick Actions</h3>
+                    <div class="debug-card">
+                        <div class="debug-actions">
+                            <button onclick="downloadMainNumbersSample()" class="btn btn-small btn-secondary">
+                                Download Main Numbers Sample
+                            </button>
+                            <button onclick="downloadClientAssignmentsSample()" class="btn btn-small btn-secondary">
+                                Download Client Assignments Sample
+                            </button>
+                            <button onclick="downloadCustomRangeSample()" class="btn btn-small btn-secondary">
+                                Download Custom Range Sample
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Manual Entry Modal -->
+    <div id="manualEntryModal" class="modal" style="display: none;">
+        <div class="modal-content" style="max-width: 600px;">
+            <div class="modal-header">
+                <h3>➕ Manual Number Entry</h3>
+                <button type="button" onclick="hideManualEntry()" class="btn-close">×</button>
+            </div>
+            <form id="manualEntryForm">
+                <div class="form-group">
+                    <label for="project">Project/Range:</label>
+                    <select id="project" name="project" required>
+                        <option value="">Select Range (or use Auto-detect)</option>
+                        <option value="Auto">Auto-detect from number</option>
+                        <option value="jazz_add">jazz_add (9230-923012)</option>
+                        <option value="robi_add">robi_add (8801-88018)</option>
+                        <option value="banglalink_add">banglalink_add (88019)</option>
+                        <option value="ufone_add">ufone_add (9233)</option>
+                        <option value="telenor_comm">telenor_comm (9234)</option>
+                        <option value="xl_axiata_add">xl_axiata_add (62)</option>
+                        <option value="tigo_add">tigo_add (504)</option>
+                        <option value="globe_add">globe_add (63)</option>
+                        <option value="nurs_virt">nurs_virt (996)</option>
+                        <option value="custom">Custom Range</option>
+                    </select>
+                    <small>Select "Auto-detect" to automatically detect range from number prefixes</small>
+                </div>
+
+                <div id="customRangeContainer" style="display: none;">
+                    <div class="form-group">
+                        <label for="customRange">Custom Range Name:</label>
+                        <input type="text" id="customRange" name="customRange" placeholder="Enter custom range name">
+                        <small>Enter any custom range name (e.g., my_custom_range, new_operator)</small>
+                    </div>
+                </div>
+
+                <div class="form-group">
+                    <label for="numbers">Numbers (one per line or comma-separated):</label>
+                    <textarea id="numbers" name="numbers" required rows="10" 
+                              placeholder="923001234567&#10;880191234567&#10;923301234567&#10;&#10;You can also paste comma-separated numbers:&#10;923001234567, 880191234567, 923301234567"></textarea>
+                    <small>Enter one number per line, or comma-separated numbers</small>
+                </div>
+
+                <div class="form-group">
+                    <label for="numberCount">Number Count:</label>
+                    <input type="text" id="numberCount" readonly class="form-control" style="background-color: #f8f9fa;">
+                    <small>Numbers detected: <span id="numberCountDisplay">0</span></small>
+                </div>
+
+                <div class="modal-actions">
+                    <button type="button" onclick="hideManualEntry()" class="btn btn-secondary">Cancel</button>
+                    <button type="submit" class="btn btn-primary">Add Numbers</button>
+                </div>
+            </form>
+        </div>
+    </div>
+
+    <!-- Result Modal -->
+    <div id="resultModal" class="modal" style="display: none;">
+        <div class="modal-content" style="max-width: 500px;">
+            <div id="resultContent"></div>
+        </div>
+    </div>
+
+    <script>
+        // Handle Main Numbers upload
+        document.getElementById('csvUploadForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            await handleFileUpload(e.target, '/upload-main');
+        });
+
+        // Handle Client Assignments upload
+        document.getElementById('clientAssignmentsForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            await handleFileUpload(e.target, '/upload-client-assignments');
+        });
+
+        // Manual Entry Form Handler
+        document.getElementById('manualEntryForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            await handleManualEntry();
+        });
+
+        // Project selection change handler
+        document.getElementById('project').addEventListener('change', function() {
+            const customContainer = document.getElementById('customRangeContainer');
+            if (this.value === 'custom') {
+                customContainer.style.display = 'block';
+            } else {
+                customContainer.style.display = 'none';
+            }
+        });
+
+        // Numbers textarea change handler
+        document.getElementById('numbers').addEventListener('input', function() {
+            updateNumberCount();
+        });
+
+        // Function to show detailed skip information
+        function showSkipDetails(result) {
+            let skipHtml = '';
+            
+            if (result.skip_breakdown) {
+                skipHtml += `
+                    <div class="skip-breakdown">
+                        <h4>📊 Skip Breakdown:</h4>
+                        <div class="skip-stats">
+                            <div class="skip-stat">
+                                <span class="skip-label">Empty Client:</span>
+                                <span class="skip-count">${result.skip_breakdown.empty_client}</span>
+                            </div>
+                            <div class="skip-stat">
+                                <span class="skip-label">Empty Number:</span>
+                                <span class="skip-count">${result.skip_breakdown.empty_number}</span>
+                            </div>
+                            <div class="skip-stat">
+                                <span class="skip-label">Invalid Number:</span>
+                                <span class="skip-count">${result.skip_breakdown.invalid_number}</span>
+                            </div>
+                            <div class="skip-stat">
+                                <span class="skip-label">Already Assigned:</span>
+                                <span class="skip-count">${result.skip_breakdown.already_assigned}</span>
+                            </div>
+                            <div class="skip-stat">
+                                <span class="skip-label">Other Errors:</span>
+                                <span class="skip-count">${result.skip_breakdown.other_errors}</span>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }
+            
+            if (result.skip_details && result.skip_details.length > 0) {
+                skipHtml += `
+                    <div class="skip-details">
+                        <h4>🔍 Skipped Row Details:</h4>
+                        <div class="table-container">
+                            <table class="skip-table">
+                                <thead>
+                                    <tr>
+                                        <th>Row #</th>
+                                        <th>Client</th>
+                                        <th>Number</th>
+                                        <th>Reason</th>
+                                    </tr>
+                                </thead>
+                                <tbody>
+                                    ${result.skip_details.map(detail => `
+                                        <tr>
+                                            <td>${detail.row}</td>
+                                            <td>${detail.client || 'N/A'}</td>
+                                            <td>${detail.number || 'N/A'}</td>
+                                            <td class="skip-reason">${detail.reason}</td>
+                                        </tr>
+                                    `).join('')}
+                                </tbody>
+                            </table>
+                        </div>
+                        ${result.skip_message ? `<p class="skip-message">${result.skip_message}</p>` : ''}
+                    </div>
+                `;
+            }
+            
+            return skipHtml;
+        }
+
+        // Manual Entry Functions
+        function showManualEntry() {
+            document.getElementById('manualEntryModal').style.display = 'flex';
+            document.getElementById('numbers').focus();
+        }
+
+        function hideManualEntry() {
+            document.getElementById('manualEntryModal').style.display = 'none';
+            document.getElementById('manualEntryForm').reset();
+            document.getElementById('customRangeContainer').style.display = 'none';
+            document.getElementById('numberCountDisplay').textContent = '0';
+            document.getElementById('numberCount').value = '0 numbers';
+        }
+
+        function updateNumberCount() {
+            const text = document.getElementById('numbers').value;
+            const numbers = parseNumbers(text);
+            const count = numbers.length;
+            document.getElementById('numberCountDisplay').textContent = count;
+            document.getElementById('numberCount').value = `${count} numbers`;
+        }
+
+        function parseNumbers(text) {
+            if (!text.trim()) return [];
+            
+            // Replace commas with newlines and split
+            const lines = text.replace(/,/g, '\n').split('\n');
+            
+            // Filter out empty lines and trim
+            return lines
+                .map(line => line.trim())
+                .filter(line => line.length > 0);
+        }
+
+        async function handleManualEntry() {
+            const form = document.getElementById('manualEntryForm');
+            const formData = new FormData(form);
+            const submitBtn = form.querySelector('button[type="submit"]');
+            const originalText = submitBtn.textContent;
+            
+            // Get the numbers and validate
+            const numbersText = formData.get('numbers');
+            const numbers = parseNumbers(numbersText);
+            
+            if (numbers.length === 0) {
+                showResult('Please enter at least one valid number', 'error');
+                return;
+            }
+
+            // Determine the final project
+            let project = formData.get('project');
+            if (project === 'custom') {
+                const customRange = formData.get('customRange');
+                if (!customRange) {
+                    showResult('Please enter a custom range name', 'error');
+                    return;
+                }
+                project = customRange;
+            }
+
+            submitBtn.textContent = 'Adding...';
+            submitBtn.disabled = true;
+
+            try {
+                const response = await fetch('/manual-entry', {
+                    method: 'POST',
+                    body: new URLSearchParams({
+                        'project': project,
+                        'numbers': numbers.join('\n')
+                    })
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    showResult(`
+                        <div class="success-message">
+                            <h3>✅ Numbers Added Successfully!</h3>
+                            <p>${result.message}</p>
+                            <p><strong>Added ${result.added_count} numbers</strong></p>
+                            <div class="action-buttons">
+                                <button onclick="hideResult(); hideManualEntry();" class="btn btn-primary">Add More Numbers</button>
+                                <button onclick="hideResult(); hideManualEntry(); window.location.href = '/';" class="btn btn-secondary">View Dashboard</button>
+                            </div>
+                        </div>
+                    `, 'success');
+                } else {
+                    showResult(`
+                        <div class="error-message">
+                            <h3>❌ Failed to Add Numbers</h3>
+                            <p>${result.message}</p>
+                            <button onclick="hideResult()" class="btn btn-primary">Try Again</button>
+                        </div>
+                    `, 'error');
+                }
+            } catch (error) {
+                showResult(`
+                    <div class="error-message">
+                        <h3>❌ Request Failed</h3>
+                        <p>Network error: ${error.message}</p>
+                        <button onclick="hideResult()" class="btn btn-primary">Try Again</button>
+                    </div>
+                `, 'error');
+            } finally {
+                submitBtn.textContent = originalText;
+                submitBtn.disabled = false;
+            }
+        }
+
+        function showResult(content, type = 'info') {
+            document.getElementById('resultContent').innerHTML = content;
+            document.getElementById('resultModal').style.display = 'flex';
+        }
+
+        function hideResult() {
+            document.getElementById('resultModal').style.display = 'none';
+        }
+
+        async function handleFileUpload(form, endpoint) {
+            const formData = new FormData(form);
+            const submitBtn = form.querySelector('button[type="submit"]');
+            const originalText = submitBtn.textContent;
+            
+            submitBtn.textContent = 'Uploading...';
+            submitBtn.disabled = true;
+
+            // Show loading state
+            const resultDiv = document.getElementById('uploadResult');
+            resultDiv.innerHTML = `
+                <div class="info-message">
+                    <h3>⏳ Processing File...</h3>
+                    <p>Please wait while we process your file and detect number ranges.</p>
+                </div>
+            `;
+            resultDiv.style.display = 'block';
+
+            try {
+                const response = await fetch(endpoint, {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    let detailsHtml = '';
+                    
+                    if (result.details) {
+                        // For main numbers upload with range details
+                        if (result.details.range_details) {
+                            detailsHtml = `
+                                <div class="upload-details">
+                                    <p><strong>Upload Summary:</strong></p>
+                                    <ul>
+                                        <li>Total rows processed: ${result.details.total_processed}</li>
+                                        <li>New numbers added: ${result.details.new_added}</li>
+                                        <li>Duplicates skipped: ${result.details.duplicates_skipped}</li>
+                                    </ul>
+                                    <p><strong>Range Breakdown:</strong></p>
+                                    <div style="max-height: 200px; overflow-y: auto;">
+                                        <table style="width: 100%; border-collapse: collapse; font-size: 0.9em;">
+                                            <thead>
+                                                <tr style="background: #f8f9fa;">
+                                                    <th style="padding: 8px; border: 1px solid #ddd; text-align: left;">Range</th>
+                                                    <th style="padding: 8px; border: 1px solid #ddd; text-align: center;">Processed</th>
+                                                    <th style="padding: 8px; border: 1px solid #ddd; text-align: center;">Added</th>
+                                                    <th style="padding: 8px; border: 1px solid #ddd; text-align: center;">Duplicates</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                ${result.details.range_details.map(range => `
+                                                    <tr>
+                                                        <td style="padding: 8px; border: 1px solid #ddd;">${range.range}</td>
+                                                        <td style="padding: 8px; border: 1px solid #ddd; text-align: center;">${range.total_processed}</td>
+                                                        <td style="padding: 8px; border: 1px solid #ddd; text-align: center; color: #28a745;">${range.added}</td>
+                                                        <td style="padding: 8px; border: 1px solid #ddd; text-align: center; color: #dc3545;">${range.duplicates}</td>
+                                                    </tr>
+                                                `).join('')}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            `;
+                        } else {
+                            // For regular upload without range details
+                            detailsHtml = `
+                                <div class="upload-details">
+                                    <p><strong>Upload Details:</strong></p>
+                                    <ul>
+                                        <li>Total rows processed: ${result.details.total_processed}</li>
+                                        <li>New numbers added: ${result.details.new_added}</li>
+                                        <li>Duplicates skipped: ${result.details.duplicates_skipped}</li>
+                                    </ul>
+                                </div>
+                            `;
+                        }
+                    }
+                    
+                    if (result.clients_created) {
+                        detailsHtml += `
+                            <div class="upload-details">
+                                <p><strong>Client Assignments:</strong></p>
+                                <ul>
+                                    <li>Clients created: ${result.clients_created}</li>
+                                    <li>Numbers assigned: ${result.numbers_assigned}</li>
+                                    <li>Rows skipped: ${result.skipped_rows || 0}</li>
+                                </ul>
+                            </div>
+                        `;
+                    }
+
+                    // Add skip details if available
+                    if (result.skip_breakdown || result.skip_details) {
+                        detailsHtml += showSkipDetails(result);
+                    }
+
+                    resultDiv.innerHTML = `
+                        <div class="success-message">
+                            <h3>✅ Upload Successful!</h3>
+                            <p>${result.message}</p>
+                            ${detailsHtml}
+                            <div class="action-buttons">
+                                <button onclick="goToDashboard()" class="btn btn-primary">View Dashboard</button>
+                                <button onclick="hideResult()" class="btn btn-secondary">Upload Another</button>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    let errorDetails = `
+                        <div class="error-message">
+                            <h3>❌ Upload Failed</h3>
+                            <p>${result.message}</p>
+                    `;
+
+                    // Add skip details if available in error response
+                    if (result.skip_details) {
+                        errorDetails += showSkipDetails(result);
+                    }
+
+                    errorDetails += `
+                            <div class="troubleshooting-tips">
+                                <p><strong>Tips:</strong></p>
+                                <ul>
+                                    <li>Make sure your file has phone numbers in one column</li>
+                                    <li>Check that numbers follow the expected formats</li>
+                                    <li>Try saving your Excel file as CSV and upload again</li>
+                                    <li>Download the sample files to see the expected format</li>
+                                </ul>
+                            </div>
+                            <button onclick="hideResult()" class="btn btn-primary">Try Again</button>
+                        </div>
+                    `;
+
+                    resultDiv.innerHTML = errorDetails;
+                }
+                
+                resultDiv.scrollIntoView({ behavior: 'smooth' });
+
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="error-message">
+                        <h3>❌ Upload Error</h3>
+                        <p>Network error: ${error.message}</p>
+                        <button onclick="hideResult()" class="btn btn-primary">Try Again</button>
+                    </div>
+                `;
+            } finally {
+                submitBtn.textContent = originalText;
+                submitBtn.disabled = false;
+                form.reset();
+                
+                // Reset file labels
+                document.querySelectorAll('input[type="file"]').forEach(input => {
+                    const label = input.previousElementSibling;
+                    if (label && label.tagName === 'LABEL') {
+                        label.textContent = label.textContent.replace(/:.+$/, '') + ':';
+                    }
+                });
+            }
+        }
+
+        function goToDashboard() {
+            window.location.href = '/';
+        }
+
+        function hideResult() {
+            document.getElementById('uploadResult').style.display = 'none';
+        }
+
+        // Download sample files
+        function downloadMainNumbersSample() {
+            const sampleData = `Number
+923001234567
+923001234568
+880191234567
+880101234567
+923301234567
+923401234567
+62123456789
+50412345678
+63123456789
+99612345678`;
+            
+            downloadCSV(sampleData, 'sample_main_numbers.csv');
+        }
+
+        function downloadClientAssignmentsSample() {
+            const sampleData = `Client,Number
+HammadNaveed,50497619623
+HammadNaveed,50497748045
+HammadNaveed,50497855967
+Bilawal,50497556749
+Bilawal,50497501334
+Faizan,50497687372
+Feroz,50497733382
+Saif,50497668235
+Sameer,50497752428`;
+            
+            downloadCSV(sampleData, 'sample_client_assignments.csv');
+        }
+
+        function downloadCustomRangeSample() {
+            const sampleData = `Project,Number
+Banglalink_add,8801966673605
+Banglalink_add,8801988337961
+Banglalink_add,8801960532664
+Banglalink_add,8801953617903
+Banglalink_add,8801962410654
+Banglalink_add,8801953813845
+Banglalink_add,8801968554303
+Banglalink_add,8801959543627
+Banglalink_add,8801961343688
+Banglalink_add,8801963534762
+my_custom_range,12345678901
+my_custom_range,12345678902
+another_range,98765432109`;
+            
+            downloadCSV(sampleData, 'sample_custom_range_numbers.csv');
+        }
+
+        function downloadCSV(data, filename) {
+            const blob = new Blob([data], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = filename;
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            alert(`Sample file "${filename}" downloaded.`);
+        }
+
+        // Show file names when selected
+        document.getElementById('mainNumbersFile').addEventListener('change', function(e) {
+            const fileName = this.files[0]?.name || 'No file selected';
+            this.previousElementSibling.textContent = `Select File: ${fileName}`;
+        });
+
+        document.getElementById('clientAssignmentsFile').addEventListener('change', function(e) {
+            const fileName = this.files[0]?.name || 'No file selected';
+            this.previousElementSibling.textContent = `Select File: ${fileName}`;
+        });
+
+        // Close modals when clicking outside
+        document.getElementById('manualEntryModal').addEventListener('click', (e) => {
+            if (e.target.id === 'manualEntryModal') {
+                hideManualEntry();
+            }
+        });
+
+        document.getElementById('resultModal').addEventListener('click', (e) => {
+            if (e.target.id === 'resultModal') {
+                hideResult();
+            }
+        });
+
+        // Auto-format numbers textarea
+        document.getElementById('numbers').addEventListener('paste', function(e) {
+            setTimeout(() => {
+                let text = this.value;
+                // Replace commas with newlines
+                text = text.replace(/,/g, '\n');
+                // Remove extra spaces and empty lines
+                text = text.split('\n')
+                    .map(line => line.trim())
+                    .filter(line => line.length > 0)
+                    .join('\n');
+                this.value = text;
+                updateNumberCount();
+            }, 100);
+        });
+    </script>
+
+    <style>
+        .upload-section {
+            margin-bottom: 30px;
+        }
+
+        .upload-card {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+        }
+
+        .upload-card p {
+            margin-bottom: 15px;
+            color: #666;
+        }
+
+        .format-examples {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .format-example {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            border: 1px solid #e9ecef;
+        }
+
+        .format-example h4 {
+            margin-top: 0;
+            color: #495057;
+        }
+
+        .format-example ul {
+            margin: 10px 0;
+            padding-left: 20px;
+        }
+
+        .format-example li {
+            margin: 5px 0;
+            font-size: 0.9em;
+        }
+
+        .info-section {
+            margin: 30px 0;
+        }
+
+        .info-card {
+            background: #e8f4fd;
+            padding: 20px;
+            border-radius: 8px;
+            border-left: 4px solid #1890ff;
+        }
+
+        .range-rules {
+            margin-top: 15px;
+        }
+
+        .rules-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .rule-item {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px 12px;
+            background: white;
+            border-radius: 4px;
+            border: 1px solid #d1d5db;
+        }
+
+        .rule-name {
+            font-weight: bold;
+            color: #374151;
+        }
+
+        .rule-prefix {
+            color: #6b7280;
+            font-family: monospace;
+        }
+
+        .debug-actions {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .btn-warning {
+            background: #f59e0b;
+            color: white;
+        }
+
+        .btn-warning:hover {
+            background: #d97706;
+        }
+
+        .upload-details table {
+            width: 100%;
+            border-collapse: collapse;
+            margin: 10px 0;
+        }
+
+        .upload-details th {
+            background: #f8f9fa;
+            font-weight: bold;
+        }
+
+        .upload-details td, .upload-details th {
+            padding: 8px;
+            border: 1px solid #ddd;
+            text-align: left;
+        }
+
+        .modal-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 20px;
+            padding-bottom: 15px;
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        .btn-close {
+            background: none;
+            border: none;
+            font-size: 1.5em;
+            cursor: pointer;
+            color: #666;
+        }
+
+        .btn-close:hover {
+            color: #333;
+        }
+
+        .quick-actions {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .quick-actions h2 {
+            margin-bottom: 15px;
+            color: #2c3e50;
+        }
+
+        /* Skip Details Styles */
+        .skip-breakdown {
+            background: #fff3cd;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 15px 0;
+            border-left: 4px solid #ffc107;
+        }
+
+        .skip-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        .skip-stat {
+            display: flex;
+            justify-content: space-between;
+            padding: 8px;
+            background: white;
+            border-radius: 4px;
+            border: 1px solid #ffeaa7;
+        }
+
+        .skip-label {
+            font-weight: bold;
+            color: #856404;
+        }
+
+        .skip-count {
+            background: #dc3545;
+            color: white;
+            padding: 2px 8px;
+            border-radius: 12px;
+            font-size: 0.8em;
+            font-weight: bold;
+        }
+
+        .skip-details {
+            margin-top: 20px;
+        }
+
+        .skip-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9em;
+        }
+
+        .skip-table th {
+            background: #f8f9fa;
+            padding: 10px;
+            text-align: left;
+            border-bottom: 2px solid #dee2e6;
+        }
+
+        .skip-table td {
+            padding: 8px 10px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .skip-reason {
+            color: #dc3545;
+            font-style: italic;
+        }
+
+        .skip-message {
+            color: #666;
+            font-size: 0.9em;
+            margin-top: 10px;
+            text-align: center;
+        }
+
+        @media (max-width: 768px) {
+            .format-examples {
+                grid-template-columns: 1fr;
+            }
+            
+            .rules-grid {
+                grid-template-columns: 1fr;
+            }
+            
+            .debug-actions {
+                flex-direction: column;
+            }
+
+            .upload-details {
+                overflow-x: auto;
+            }
+
+            .modal-content {
+                margin: 20px;
+                width: calc(100% - 40px);
+            }
+
+            .skip-stats {
+                grid-template-columns: 1fr;
+            }
+        }
+    </style>
+</body>
+</html>

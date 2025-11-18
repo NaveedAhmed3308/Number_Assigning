@@ -1,0 +1,551 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Delete Numbers - Number Manager</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>🗑️ Delete Numbers</h1>
+            <nav>
+                <a href="/" class="nav-link">Dashboard</a>
+                <a href="/assign" class="nav-link">Assign Numbers</a>
+                <a href="/upload-main" class="nav-link">Upload Numbers</a>
+                <a href="/clients" class="nav-link">Clients</a>
+                <a href="/summary" class="nav-link">Summary</a>
+                <a href="/reports" class="nav-link">Reports</a>
+                <a href="/delete-numbers" class="nav-link active">Delete Numbers</a>
+            </nav>
+        </header>
+
+        <main>
+            <div class="delete-container">
+                <!-- Bulk Delete Section -->
+                <div class="delete-section">
+                    <h2>Bulk Delete Numbers</h2>
+                    <div class="delete-card">
+                        <p>Upload a file with numbers to delete. Numbers will be removed from clients and main database.</p>
+                        <form id="bulkDeleteForm" enctype="multipart/form-data" class="delete-form">
+                            <div class="form-group">
+                                <label for="deleteFile">Select File:</label>
+                                <input type="file" id="deleteFile" name="file" accept=".csv,.xlsx,.xls,.txt" required>
+                                <small class="form-help">CSV, Excel, or Text file with numbers to delete</small>
+                            </div>
+                            <button type="submit" class="btn btn-danger">Delete Numbers</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- Single Number Delete Section -->
+                <div class="delete-section">
+                    <h2>Delete Single Number</h2>
+                    <div class="delete-card">
+                        <p>Delete a specific number from all clients and main database.</p>
+                        <form id="singleDeleteForm" class="delete-form">
+                            <div class="form-group">
+                                <label for="singleNumber">Phone Number:</label>
+                                <input type="text" id="singleNumber" name="number" required 
+                                       placeholder="e.g., 639151863239">
+                            </div>
+                            <button type="submit" class="btn btn-danger">Delete Number</button>
+                        </form>
+                    </div>
+                </div>
+
+                <!-- File Format Instructions -->
+                <div class="instructions-section">
+                    <h3>📋 File Format Examples</h3>
+                    
+                    <div class="format-examples">
+                        <div class="format-example">
+                            <h4>CSV/Excel Format:</h4>
+                            <pre><code>Number
+639151863239
+639150578972
+639150187848
+639152846528</code></pre>
+                        </div>
+
+                        <div class="format-example">
+                            <h4>Text File Format:</h4>
+                            <pre><code>639151863239
+639150578972
+639150187848
+639152846528</code></pre>
+                        </div>
+
+                        <div class="format-example">
+                            <h4>With Client Column (Optional):</h4>
+                            <pre><code>Client,Number
+Naveed,639151863239
+Naveed,639150578972
+Hashmat,639150187848
+Hashmat,639152846528</code></pre>
+                            <p><em>Client column is optional. System will find and delete numbers from all clients.</em></p>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- What Happens Section -->
+                <div class="info-section">
+                    <h3>⚡ What Happens When You Delete Numbers?</h3>
+                    <div class="info-card">
+                        <div class="process-steps">
+                            <div class="step">
+                                <span class="step-number">1</span>
+                                <div class="step-content">
+                                    <h4>Remove from Clients</h4>
+                                    <p>Number is removed from all client assignment files</p>
+                                </div>
+                            </div>
+                            <div class="step">
+                                <span class="step-number">2</span>
+                                <div class="step-content">
+                                    <h4>Remove from Main Database</h4>
+                                    <p>Number is completely removed from the main numbers database</p>
+                                </div>
+                            </div>
+                            <div class="step">
+                                <span class="step-number">3</span>
+                                <div class="step-content">
+                                    <h4>Generate Deletion Report</h4>
+                                    <p>CSV report is created showing which numbers were deleted from which clients</p>
+                                </div>
+                            </div>
+                            <div class="step">
+                                <span class="step-number">4</span>
+                                <div class="step-content">
+                                    <h4>Update Dashboard</h4>
+                                    <p>Dashboard counts are automatically updated to reflect the changes</p>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Results Section -->
+                <div id="deleteResult" class="result-container" style="display: none;"></div>
+
+                <!-- Quick Actions -->
+                <div class="actions-section">
+                    <h3>🔧 Quick Actions</h3>
+                    <div class="actions-card">
+                        <div class="action-buttons">
+                            <button onclick="downloadDeletionSample()" class="btn btn-small btn-secondary">
+                                Download Sample File
+                            </button>
+                            <button onclick="goToDashboard()" class="btn btn-small btn-primary">
+                                Back to Dashboard
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <script>
+        // Handle bulk delete form
+        document.getElementById('bulkDeleteForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            await handleBulkDelete(e.target);
+        });
+
+        // Handle single delete form
+        document.getElementById('singleDeleteForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            await handleSingleDelete(e.target);
+        });
+
+        async function handleBulkDelete(form) {
+            const formData = new FormData(form);
+            const submitBtn = form.querySelector('button[type="submit"]');
+            const originalText = submitBtn.textContent;
+            
+            submitBtn.textContent = 'Deleting...';
+            submitBtn.disabled = true;
+
+            // Show loading state
+            const resultDiv = document.getElementById('deleteResult');
+            resultDiv.innerHTML = `
+                <div class="info-message">
+                    <h3>⏳ Processing Deletion...</h3>
+                    <p>Please wait while we remove numbers from clients and database.</p>
+                </div>
+            `;
+            resultDiv.style.display = 'block';
+
+            try {
+                const response = await fetch('/delete-numbers', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    let clientsHtml = '';
+                    if (result.clients_affected && result.clients_affected.length > 0) {
+                        clientsHtml = `
+                            <div class="deletion-details">
+                                <p><strong>Clients Affected:</strong></p>
+                                <ul>
+                                    ${result.clients_affected.map(client => `
+                                        <li>${client.client}: ${client.deleted_count} numbers deleted</li>
+                                    `).join('')}
+                                </ul>
+                            </div>
+                        `;
+                    }
+
+                    resultDiv.innerHTML = `
+                        <div class="success-message">
+                            <h3>✅ Deletion Completed!</h3>
+                            <p>${result.message}</p>
+                            <div class="deletion-summary">
+                                <p><strong>Deletion Summary:</strong></p>
+                                <ul>
+                                    <li>Total numbers processed: ${result.details.total_numbers_processed}</li>
+                                    <li>Deleted from clients: ${result.details.deleted_from_clients}</li>
+                                    <li>Deleted from main database: ${result.details.deleted_from_main}</li>
+                                    <li>Clients affected: ${result.details.clients_affected}</li>
+                                </ul>
+                            </div>
+                            ${clientsHtml}
+                            <div class="action-buttons">
+                                <button onclick="downloadDeletionReport('${result.details.deletion_report}')" class="btn btn-primary">
+                                    📥 Download Deletion Report
+                                </button>
+                                <button onclick="goToDashboard()" class="btn btn-secondary">View Dashboard</button>
+                                <button onclick="hideResult()" class="btn btn-outline">Delete More</button>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `
+                        <div class="error-message">
+                            <h3>❌ Deletion Failed</h3>
+                            <p>${result.message}</p>
+                            <div class="troubleshooting-tips">
+                                <p><strong>Tips:</strong></p>
+                                <ul>
+                                    <li>Make sure your file has a column with phone numbers</li>
+                                    <li>Check that numbers are in the correct format</li>
+                                    <li>Verify that the numbers exist in the system</li>
+                                    <li>Download the sample file to see the expected format</li>
+                                </ul>
+                            </div>
+                            <button onclick="hideResult()" class="btn btn-primary">Try Again</button>
+                        </div>
+                    `;
+                }
+                
+                resultDiv.scrollIntoView({ behavior: 'smooth' });
+
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="error-message">
+                        <h3>❌ Deletion Error</h3>
+                        <p>Network error: ${error.message}</p>
+                        <button onclick="hideResult()" class="btn btn-primary">Try Again</button>
+                    </div>
+                `;
+            } finally {
+                submitBtn.textContent = originalText;
+                submitBtn.disabled = false;
+                form.reset();
+            }
+        }
+
+        async function handleSingleDelete(form) {
+            const formData = new FormData(form);
+            const number = formData.get('number');
+            const submitBtn = form.querySelector('button[type="submit"]');
+            const originalText = submitBtn.textContent;
+            
+            if (!number) {
+                alert('Please enter a phone number');
+                return;
+            }
+
+            submitBtn.textContent = 'Deleting...';
+            submitBtn.disabled = true;
+
+            // Show loading state
+            const resultDiv = document.getElementById('deleteResult');
+            resultDiv.innerHTML = `
+                <div class="info-message">
+                    <h3>⏳ Deleting Number...</h3>
+                    <p>Removing ${number} from clients and database.</p>
+                </div>
+            `;
+            resultDiv.style.display = 'block';
+
+            try {
+                const response = await fetch('/api/delete-single-number', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ number: number })
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    let clientsHtml = '';
+                    if (result.clients_affected && result.clients_affected.length > 0) {
+                        clientsHtml = `
+                            <div class="deletion-details">
+                                <p><strong>Removed from clients:</strong></p>
+                                <ul>
+                                    ${result.clients_affected.map(client => `
+                                        <li>${client.client}</li>
+                                    `).join('')}
+                                </ul>
+                            </div>
+                        `;
+                    }
+
+                    resultDiv.innerHTML = `
+                        <div class="success-message">
+                            <h3>✅ Number Deleted!</h3>
+                            <p>${result.message}</p>
+                            <div class="deletion-summary">
+                                <p><strong>Deletion Summary:</strong></p>
+                                <ul>
+                                    <li>Number: ${number}</li>
+                                    <li>Deleted from clients: ${result.deleted_from_clients}</li>
+                                    <li>Deleted from main database: ${result.deleted_from_main}</li>
+                                </ul>
+                            </div>
+                            ${clientsHtml}
+                            <div class="action-buttons">
+                                <button onclick="goToDashboard()" class="btn btn-primary">View Dashboard</button>
+                                <button onclick="hideResult()" class="btn btn-secondary">Delete Another</button>
+                            </div>
+                        </div>
+                    `;
+                } else {
+                    resultDiv.innerHTML = `
+                        <div class="error-message">
+                            <h3>❌ Deletion Failed</h3>
+                            <p>${result.message}</p>
+                            <button onclick="hideResult()" class="btn btn-primary">Try Again</button>
+                        </div>
+                    `;
+                }
+                
+                resultDiv.scrollIntoView({ behavior: 'smooth' });
+
+            } catch (error) {
+                resultDiv.innerHTML = `
+                    <div class="error-message">
+                        <h3>❌ Network Error</h3>
+                        <p>${error.message}</p>
+                        <button onclick="hideResult()" class="btn btn-primary">Try Again</button>
+                    </div>
+                `;
+            } finally {
+                submitBtn.textContent = originalText;
+                submitBtn.disabled = false;
+                form.reset();
+            }
+        }
+
+        async function downloadDeletionReport(filename) {
+            window.location.href = `/download-deletion-report/${filename}`;
+        }
+
+        function downloadDeletionSample() {
+            const sampleData = `Number
+639151863239
+639150578972
+639150187848
+639152846528
+639151739239
+639152848764
+639152772782
+639150917196
+639151351384
+639150444124`;
+            
+            const blob = new Blob([sampleData], { type: 'text/csv' });
+            const url = URL.createObjectURL(blob);
+            const a = document.createElement('a');
+            a.href = url;
+            a.download = 'sample_numbers_to_delete.csv';
+            document.body.appendChild(a);
+            a.click();
+            document.body.removeChild(a);
+            URL.revokeObjectURL(url);
+            
+            alert('Sample deletion file downloaded.');
+        }
+
+        function hideResult() {
+            document.getElementById('deleteResult').style.display = 'none';
+        }
+
+        function goToDashboard() {
+            window.location.href = '/';
+        }
+
+        // Show file names when selected
+        document.getElementById('deleteFile').addEventListener('change', function(e) {
+            const fileName = this.files[0]?.name || 'No file selected';
+            this.previousElementSibling.textContent = `Select File: ${fileName}`;
+        });
+    </script>
+
+    <style>
+        .delete-container {
+            max-width: 1000px;
+            margin: 0 auto;
+        }
+
+        .delete-section {
+            margin-bottom: 30px;
+        }
+
+        .delete-card {
+            background: white;
+            padding: 25px;
+            border-radius: 10px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            border-left: 4px solid #dc3545;
+        }
+
+        .delete-card p {
+            margin-bottom: 15px;
+            color: #666;
+        }
+
+        .btn-danger {
+            background: #dc3545;
+            color: white;
+            border: none;
+        }
+
+        .btn-danger:hover {
+            background: #c82333;
+        }
+
+        .instructions-section {
+            margin: 30px 0;
+        }
+
+        .format-examples {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 20px;
+        }
+
+        .format-example {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            border: 1px solid #e9ecef;
+        }
+
+        .format-example h4 {
+            margin-top: 0;
+            color: #495057;
+        }
+
+        .info-section {
+            margin: 30px 0;
+        }
+
+        .info-card {
+            background: #fff3cd;
+            padding: 20px;
+            border-radius: 8px;
+            border-left: 4px solid #ffc107;
+        }
+
+        .process-steps {
+            display: flex;
+            flex-direction: column;
+            gap: 15px;
+        }
+
+        .step {
+            display: flex;
+            align-items: flex-start;
+            gap: 15px;
+        }
+
+        .step-number {
+            background: #ffc107;
+            color: #000;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            font-weight: bold;
+            flex-shrink: 0;
+        }
+
+        .step-content h4 {
+            margin: 0 0 5px 0;
+            color: #856404;
+        }
+
+        .step-content p {
+            margin: 0;
+            color: #666;
+        }
+
+        .actions-section {
+            margin-top: 30px;
+        }
+
+        .actions-card {
+            background: white;
+            padding: 20px;
+            border-radius: 8px;
+            box-shadow: 0 2px 10px rgba(0,0,0,0.1);
+        }
+
+        .action-buttons {
+            display: flex;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .deletion-summary, .deletion-details {
+            background: #f8f9fa;
+            padding: 15px;
+            border-radius: 5px;
+            margin: 15px 0;
+        }
+
+        .deletion-summary ul, .deletion-details ul {
+            margin: 10px 0;
+            padding-left: 20px;
+        }
+
+        @media (max-width: 768px) {
+            .format-examples {
+                grid-template-columns: 1fr;
+            }
+            
+            .action-buttons {
+                flex-direction: column;
+            }
+            
+            .step {
+                flex-direction: column;
+                text-align: center;
+            }
+        }
+    </style>
+</body>
+</html>

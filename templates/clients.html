@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Clients - Number Manager</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+    <div class="container">
+        <header>
+            <h1>📞 Clients Management</h1>
+            <nav>
+                <a href="/" class="nav-link">Dashboard</a>
+                <a href="/assign" class="nav-link">Assign Numbers</a>
+                <a href="/upload-main" class="nav-link">Upload Numbers</a>
+                <a href="/clients" class="nav-link active">Clients</a>
+                <a href="/summary" class="nav-link">Summary</a>
+                <a href="/reports" class="nav-link">Reports</a>
+                <a href="/delete-numbers" class="nav-link">Delete Numbers</a>
+            </nav>
+        </header>
+
+        <main>
+            <!-- All Clients Report Button -->
+            <div class="all-clients-report-section">
+                <h2>📊 Generate Daily Reports</h2>
+                <div class="report-actions">
+                    <a href="{{ url_for('clients.all_clients_daily_report') }}" class="btn btn-primary btn-large">
+                        📈 Generate All Clients Daily Grid Report
+                    </a>
+                    <p class="report-description">
+                        Generate a comprehensive daily report for all clients showing transaction counts per day in grid format.
+                    </p>
+                </div>
+            </div>
+
+            <div class="clients-container">
+                <!-- Add Client Section -->
+                <div class="add-client-section">
+                    <h2>Add New Client</h2>
+                    <form id="addClientForm" class="client-form">
+                        <div class="form-group">
+                            <label for="clientName">Client Name:</label>
+                            <input type="text" id="clientName" name="clientName" required 
+                                   placeholder="Enter client name" class="form-control">
+                        </div>
+                        <button type="submit" class="btn btn-primary">Add Client</button>
+                    </form>
+                </div>
+
+                <!-- Clients List Section -->
+                <div class="clients-list-section">
+                    <h2>Existing Clients</h2>
+                    
+                    {% if clients_data %}
+                        {% for client_name, numbers in clients_data.items() %}
+                        <div class="client-card">
+                            <div class="client-header">
+                                <div class="client-info">
+                                    <h3>{{ client_name }}</h3>
+                                    <span class="number-count">{{ numbers|length }} numbers assigned</span>
+                                </div>
+                                <div class="client-actions">
+                                    <button onclick="viewClientDetails('{{ client_name }}')" class="btn btn-secondary btn-small">
+                                        👁️ View Details
+                                    </button>
+                                    <button onclick="viewClientReport('{{ client_name }}')" class="btn btn-info btn-small">
+                                        📊 Transaction Summary
+                                    </button>
+                                    <a href="{{ url_for('clients.export_client', client_name=client_name) }}" class="btn btn-secondary btn-small">
+                                        📄 Export Numbers
+                                    </a>
+                                    <a href="{{ url_for('clients.client_daily_report', client_name=client_name) }}" class="btn btn-success btn-small">
+                                        📈 Daily Grid Report
+                                    </a>
+                                    <button onclick="deleteClient('{{ client_name }}')" class="btn btn-danger btn-small">
+                                        🗑️ Delete
+                                    </button>
+                                </div>
+                            </div>
+                            
+                            <!-- Client Details (Collapsible) -->
+                            <div id="details-{{ client_name|replace(' ', '-') }}" class="client-details" style="display: none;">
+                                <div class="table-container">
+                                    <table class="client-table">
+                                        <thead>
+                                            <tr>
+                                                <th>Number</th>
+                                                <th>Local Number</th>
+                                                <th>Range</th>
+                                                <th>Date Added</th>
+                                                <th>Actions</th>
+                                            </tr>
+                                        </thead>
+                                        <tbody>
+                                            {% for number in numbers %}
+                                            <tr>
+                                                <td>{{ number.Number }}</td>
+                                                <td>{{ number.LocalNumber }}</td>
+                                                <td>{{ number.Range }}</td>
+                                                <td>{{ number.DateAdded }}</td>
+                                                <td>
+                                                    <button onclick="removeNumberFromClient('{{ client_name }}', '{{ number.Number }}')" 
+                                                            class="btn btn-danger btn-small">
+                                                        Remove
+                                                    </button>
+                                                </td>
+                                            </tr>
+                                            {% endfor %}
+                                        </tbody>
+                                    </table>
+                                </div>
+                            </div>
+
+                            <!-- Client Report Section (Collapsible) -->
+                            <div id="report-{{ client_name|replace(' ', '-') }}" class="client-report" style="display: none;">
+                                <div class="report-loading" id="loading-{{ client_name|replace(' ', '-') }}">
+                                    <p>Loading transaction data...</p>
+                                </div>
+                                <div class="report-content" id="content-{{ client_name|replace(' ', '-') }}" style="display: none;">
+                                    <!-- Report content will be loaded here -->
+                                </div>
+                            </div>
+                        </div>
+                        {% endfor %}
+                    {% else %}
+                    <div class="no-data">
+                        <h3>No clients yet</h3>
+                        <p>Add a client using the form above or assign numbers to create clients automatically.</p>
+                    </div>
+                    {% endif %}
+                </div>
+            </div>
+        </main>
+    </div>
+
+    <!-- Delete Confirmation Modal -->
+    <div id="deleteModal" class="modal" style="display: none;">
+        <div class="modal-content">
+            <h3>Confirm Delete</h3>
+            <p id="deleteMessage">Are you sure you want to delete this client? This action cannot be undone.</p>
+            <div class="modal-actions">
+                <button onclick="hideDeleteModal()" class="btn btn-secondary">Cancel</button>
+                <button id="confirmDeleteBtn" class="btn btn-danger">Delete</button>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Add Client Form Handler
+        document.getElementById('addClientForm').addEventListener('submit', async (e) => {
+            e.preventDefault();
+            
+            const clientName = document.getElementById('clientName').value.trim();
+            if (!clientName) {
+                alert('Please enter a client name');
+                return;
+            }
+
+            const submitBtn = e.target.querySelector('button[type="submit"]');
+            const originalText = submitBtn.textContent;
+            
+            submitBtn.textContent = 'Adding...';
+            submitBtn.disabled = true;
+
+            try {
+                const formData = new FormData();
+                formData.append('clientName', clientName);
+
+                const response = await fetch('/add-client', {
+                    method: 'POST',
+                    body: formData
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    alert('Client added successfully!');
+                    document.getElementById('addClientForm').reset();
+                    location.reload();
+                } else {
+                    alert('Error: ' + result.message);
+                }
+            } catch (error) {
+                alert('Request failed: ' + error);
+            } finally {
+                submitBtn.textContent = originalText;
+                submitBtn.disabled = false;
+            }
+        });
+
+        // View Client Details
+        function viewClientDetails(clientName) {
+            const detailsId = 'details-' + clientName.replace(/ /g, '-');
+            const detailsElement = document.getElementById(detailsId);
+            
+            if (detailsElement.style.display === 'none') {
+                detailsElement.style.display = 'block';
+                // Hide report if open
+                const reportId = 'report-' + clientName.replace(/ /g, '-');
+                document.getElementById(reportId).style.display = 'none';
+            } else {
+                detailsElement.style.display = 'none';
+            }
+        }
+
+        // View Client Report
+        async function viewClientReport(clientName) {
+            const reportId = 'report-' + clientName.replace(/ /g, '-');
+            const reportElement = document.getElementById(reportId);
+            const loadingElement = document.getElementById('loading-' + clientName.replace(/ /g, '-'));
+            const contentElement = document.getElementById('content-' + clientName.replace(/ /g, '-'));
+            
+            if (reportElement.style.display === 'none') {
+                reportElement.style.display = 'block';
+                loadingElement.style.display = 'block';
+                contentElement.style.display = 'none';
+                
+                // Hide details if open
+                const detailsId = 'details-' + clientName.replace(/ /g, '-');
+                document.getElementById(detailsId).style.display = 'none';
+                
+                // Load report data
+                try {
+                    const response = await fetch(`/api/client-transaction-summary/${encodeURIComponent(clientName)}`);
+                    const result = await response.json();
+                    
+                    loadingElement.style.display = 'none';
+                    contentElement.style.display = 'block';
+                    
+                    if (result.success) {
+                        const summary = result.summary;
+                        const recentTransactions = result.recent_transactions;
+                        
+                        let reportHtml = `
+                            <div class="report-summary">
+                                <h4>📊 Transaction Summary</h4>
+                                <div class="summary-stats">
+                                    <div class="stat-item">
+                                        <span class="stat-label">Total Amount:</span>
+                                        <span class="stat-value">${summary.total_amount}</span>
+                                    </div>
+                                    <div class="stat-item">
+                                        <span class="stat-label">Transaction Count:</span>
+                                        <span class="stat-value">${summary.transaction_count}</span>
+                                    </div>
+                                    <div class="stat-item">
+                                        <span class="stat-label">Unique Numbers:</span>
+                                        <span class="stat-value">${summary.unique_numbers}</span>
+                                    </div>
+                                    <div class="stat-item">
+                                        <span class="stat-label">Date Range:</span>
+                                        <span class="stat-value">${summary.date_range}</span>
+                                    </div>
+                                    <div class="stat-item">
+                                        <span class="stat-label">Data Files:</span>
+                                        <span class="stat-value">${summary.data_files_processed}</span>
+                                    </div>
+                                </div>
+                            </div>
+                        `;
+                        
+                        if (recentTransactions.length > 0) {
+                            reportHtml += `
+                                <div class="recent-transactions">
+                                    <h4>Recent Transactions (Last 10)</h4>
+                                    <div class="table-container">
+                                        <table class="report-table">
+                                            <thead>
+                                                <tr>
+                                                    <th>Date</th>
+                                                    <th>Number</th>
+                                                    <th>Amount</th>
+                                                    <th>Source</th>
+                                                </tr>
+                                            </thead>
+                                            <tbody>
+                                                ${recentTransactions.map(transaction => `
+                                                    <tr>
+                                                        <td>${transaction.date}</td>
+                                                        <td>${transaction.number}</td>
+                                                        <td>${transaction.amount}</td>
+                                                        <td>${transaction.source_file}</td>
+                                                    </tr>
+                                                `).join('')}
+                                            </tbody>
+                                        </table>
+                                    </div>
+                                </div>
+                            `;
+                        } else {
+                            reportHtml += `
+                                <div class="no-transactions">
+                                    <p>No transaction data found for this client.</p>
+                                    <p><small>Upload transaction data in the Reports section to see daily work reports.</small></p>
+                                </div>
+                            `;
+                        }
+                        
+                        contentElement.innerHTML = reportHtml;
+                    } else {
+                        contentElement.innerHTML = `
+                            <div class="error-message">
+                                <p>${result.message}</p>
+                            </div>
+                        `;
+                    }
+                } catch (error) {
+                    loadingElement.style.display = 'none';
+                    contentElement.style.display = 'block';
+                    contentElement.innerHTML = `
+                        <div class="error-message">
+                            <p>Error loading report: ${error.message}</p>
+                        </div>
+                    `;
+                }
+            } else {
+                reportElement.style.display = 'none';
+            }
+        }
+
+        // Delete Client
+        let clientToDelete = null;
+
+        function deleteClient(clientName) {
+            clientToDelete = clientName;
+            document.getElementById('deleteMessage').textContent = 
+                `Are you sure you want to delete client "${clientName}" and all their assigned numbers? This action cannot be undone.`;
+            document.getElementById('deleteModal').style.display = 'flex';
+        }
+
+        function hideDeleteModal() {
+            document.getElementById('deleteModal').style.display = 'none';
+            clientToDelete = null;
+        }
+
+        document.getElementById('confirmDeleteBtn').onclick = async function() {
+            if (!clientToDelete) return;
+
+            try {
+                const response = await fetch('/delete-client', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ clientName: clientToDelete })
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    alert('Client deleted successfully!');
+                    location.reload();
+                } else {
+                    alert('Error: ' + result.message);
+                }
+            } catch (error) {
+                alert('Delete failed: ' + error);
+            } finally {
+                hideDeleteModal();
+            }
+        };
+
+        // Remove Number from Client
+        async function removeNumberFromClient(clientName, number) {
+            if (!confirm(`Remove number ${number} from client ${clientName}?`)) {
+                return;
+            }
+
+            try {
+                const response = await fetch('/remove-number-from-client', {
+                    method: 'POST',
+                    headers: {
+                        'Content-Type': 'application/json',
+                    },
+                    body: JSON.stringify({ 
+                        clientName: clientName,
+                        number: number
+                    })
+                });
+
+                const result = await response.json();
+                
+                if (result.success) {
+                    alert('Number removed successfully!');
+                    location.reload();
+                } else {
+                    alert('Error: ' + result.message);
+                }
+            } catch (error) {
+                alert('Remove failed: ' + error);
+            }
+        }
+
+        // Close modal when clicking outside
+        document.getElementById('deleteModal').addEventListener('click', (e) => {
+            if (e.target.id === 'deleteModal') {
+                hideDeleteModal();
+            }
+        });
+    </script>
+
+    <style>
+        .all-clients-report-section {
+            background: #e8f4fd;
+            border: 1px solid #b8daff;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 30px;
+            text-align: center;
+        }
+
+        .all-clients-report-section h2 {
+            color: #004085;
+            margin-bottom: 15px;
+        }
+
+        .report-actions {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .btn-large {
+            padding: 12px 24px;
+            font-size: 1.1em;
+            font-weight: bold;
+        }
+
+        .report-description {
+            color: #666;
+            font-size: 0.9em;
+            max-width: 600px;
+            margin: 0;
+        }
+
+        .client-report {
+            background: #f8f9fa;
+            padding: 20px;
+            border-top: 1px solid #dee2e6;
+        }
+
+        .report-loading {
+            text-align: center;
+            padding: 20px;
+            color: #666;
+        }
+
+        .report-content {
+            animation: fadeIn 0.3s ease-in;
+        }
+
+        .report-summary {
+            margin-bottom: 25px;
+        }
+
+        .report-summary h4 {
+            color: #2c3e50;
+            margin-bottom: 15px;
+        }
+
+        .summary-stats {
+            display: grid;
+            grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+            gap: 15px;
+            margin-bottom: 20px;
+        }
+
+        .stat-item {
+            background: white;
+            padding: 15px;
+            border-radius: 8px;
+            border-left: 4px solid #1890ff;
+        }
+
+        .stat-label {
+            display: block;
+            font-size: 0.9em;
+            color: #666;
+            margin-bottom: 5px;
+        }
+
+        .stat-value {
+            display: block;
+            font-size: 1.2em;
+            font-weight: bold;
+            color: #2c3e50;
+        }
+
+        .recent-transactions h4 {
+            color: #2c3e50;
+            margin-bottom: 15px;
+        }
+
+        .report-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.9em;
+        }
+
+        .report-table th {
+            background: #2c3e50;
+            color: white;
+            padding: 10px;
+            text-align: left;
+        }
+
+        .report-table td {
+            padding: 8px 10px;
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        .report-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        .no-transactions {
+            text-align: center;
+            padding: 30px;
+            color: #666;
+        }
+
+        .no-transactions p {
+            margin: 10px 0;
+        }
+
+        .client-actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        .btn-info {
+            background: #17a2b8;
+            color: white;
+            border: none;
+        }
+
+        .btn-info:hover {
+            background: #138496;
+        }
+
+        .btn-success {
+            background: #28a745;
+            color: white;
+            border: none;
+        }
+
+        .btn-success:hover {
+            background: #218838;
+        }
+
+        .btn-small {
+            padding: 6px 12px;
+            font-size: 0.8em;
+        }
+
+        .client-card {
+            background: white;
+            border-radius: 8px;
+            box-shadow: 0 2px 4px rgba(0,0,0,0.1);
+            margin-bottom: 20px;
+            overflow: hidden;
+        }
+
+        .client-header {
+            padding: 20px;
+            display: flex;
+            justify-content: between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 15px;
+        }
+
+        .client-info h3 {
+            margin: 0 0 5px 0;
+            color: #2c3e50;
+        }
+
+        .number-count {
+            color: #666;
+            font-size: 0.9em;
+        }
+
+        .client-details {
+            border-top: 1px solid #eee;
+        }
+
+        .table-container {
+            overflow-x: auto;
+        }
+
+        .client-table {
+            width: 100%;
+            border-collapse: collapse;
+        }
+
+        .client-table th {
+            background: #f8f9fa;
+            padding: 12px 15px;
+            text-align: left;
+            font-weight: 600;
+            color: #2c3e50;
+            border-bottom: 1px solid #dee2e6;
+        }
+
+        .client-table td {
+            padding: 10px 15px;
+            border-bottom: 1px solid #eee;
+        }
+
+        .client-table tr:hover {
+            background: #f8f9fa;
+        }
+
+        .modal {
+            position: fixed;
+            top: 0;
+            left: 0;
+            width: 100%;
+            height: 100%;
+            background: rgba(0,0,0,0.5);
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+        }
+
+        .modal-content {
+            background: white;
+            padding: 30px;
+            border-radius: 8px;
+            max-width: 500px;
+            width: 90%;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        .modal-actions {
+            display: flex;
+            gap: 10px;
+            justify-content: flex-end;
+            margin-top: 20px;
+        }
+
+        .no-data {
+            text-align: center;
+            padding: 40px;
+            color: #666;
+        }
+
+        .no-data h3 {
+            margin-bottom: 10px;
+        }
+
+        @keyframes fadeIn {
+            from { opacity: 0; }
+            to { opacity: 1; }
+        }
+
+        @media (max-width: 768px) {
+            .summary-stats {
+                grid-template-columns: 1fr;
+            }
+            
+            .client-actions {
+                flex-direction: column;
+                align-items: stretch;
+            }
+            
+            .client-actions .btn {
+                width: 100%;
+                margin-bottom: 5px;
+            }
+            
+            .client-header {
+                flex-direction: column;
+                align-items: flex-start;
+            }
+            
+            .modal-content {
+                margin: 20px;
+                width: calc(100% - 40px);
+            }
+        }
+    </style>
+</body>
+</html>
